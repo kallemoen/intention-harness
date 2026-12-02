@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Vibe Harness 1.0.0: one state machine for a solo software business.
+"""Intention Harness 1.1.0: one state machine for a solo software business.
 
 Three layers: the aim (fixed shape, the owner sets its numbers), the frame (one
 of four stages) and the objective (written case by case). The record in
@@ -127,9 +127,9 @@ def is_old(rec):
 def need_record():
     rec = find_record()
     if not rec:
-        raise HarnessError("There is no .harness folder in this project. Run: vibe-harness init")
+        raise HarnessError("There is no .harness folder in this project. Run: intention-harness init")
     if is_old(rec):
-        raise HarnessError("The .harness folder is from an older version of the harness. Run: vibe-harness init "
+        raise HarnessError("The .harness folder is from an older version of the harness. Run: intention-harness init "
                            "(it keeps the old notes as a backup and starts a new record).")
     return rec
 
@@ -277,7 +277,7 @@ def derive_pane():
     if not rec:
         return {"show": False}
     if is_old(rec):
-        return {"show": True, "one": {"text": "These notes are from an older version. Type /vibe-harness:start to begin "
+        return {"show": True, "one": {"text": "These notes are from an older version. Type /intention-harness:start to begin "
                                               "again; the old notes are kept.", "tone": "dim"}}
     try:
         tree, m, lines, st, d = current(rec)
@@ -301,7 +301,7 @@ def derive_pane():
         last = "Last reached: " + d["last"] if (st == "no-objective" and d["last"]) else ""
         return {"show": True, "one": None, "state": st, "rows": [aim, frame, obj], "last": last}
     except Exception as exc:  # noqa: BLE001
-        return {"show": True, "one": {"text": "The harness notes cannot be read. Type /vibe-harness:status",
+        return {"show": True, "one": {"text": "The harness notes cannot be read. Type /intention-harness:status",
                                       "tone": "error"}, "error": str(exc)}
 
 
@@ -362,7 +362,7 @@ def next_lines(tree, m, st, d):
             "%s (%s)" % (k, tree[k]["name"]) for k in nxt)))
     if st == "finding-frame":
         out.append("  Frames: " + "; ".join("%s = %s: %s" % (k, tree[k]["name"], tree[k]["definition"]) for k in frames(tree)))
-    out.append('  Any time: vibe-harness log <aim|frame|objective> <fact|belief|choice> <observed|owner-said> "<text>"')
+    out.append('  Any time: intention-harness log <aim|frame|objective> <fact|belief|choice> <observed|owner-said> "<text>"')
     return out
 
 
@@ -371,13 +371,13 @@ def build_block(full, session_start):
     if not rec:
         return ""
     if is_old(rec):
-        return ("[VIBE HARNESS] The .harness folder in this project is from an older version of the harness. "
-                "Tell the owner in one sentence, and offer to start again with /vibe-harness:start. "
+        return ("[INTENTION HARNESS] The .harness folder in this project is from an older version of the harness. "
+                "Tell the owner in one sentence, and offer to start again with /intention-harness:start. "
                 "Starting again keeps the old notes as a backup.")
     tree, m, lines, st, d = current(rec)
     layers = layer_details(tree, st, d)
     if full:
-        out = ["[VIBE HARNESS] The world view, worked out from the record in .harness.", ""]
+        out = ["[INTENTION HARNESS] The world view, worked out from the record in .harness.", ""]
         for item in layers:
             out.extend(def_lines(item["layer"].upper(), item))
             out.append("")
@@ -387,13 +387,13 @@ def build_block(full, session_start):
         out.append("Notes from the record (last %d):" % len(notes) if notes else "Notes from the record: none")
         out.extend("  %s [%s, %s, %s] %s" % (ln["date"], ln["log"], ln["kind"], ln["source"], ln["text"]) for ln in notes)
         if len("\n".join(out)) > MAX_BLOCK:
-            out = ["[VIBE HARNESS] The world view (terms left out to save space; run vibe-harness show)."]
+            out = ["[INTENTION HARNESS] The world view (terms left out to save space; run intention-harness show)."]
             for item in layers:
                 out.extend(def_lines(item["layer"].upper(), item, terms=False))
             out.extend(next_lines(tree, m, st, d))
     else:
         names = " | ".join("%s: %s" % (i["layer"], i["value"]) for i in layers)
-        out = ["[VIBE HARNESS] " + names]
+        out = ["[INTENTION HARNESS] " + names]
         cons = []
         for item in layers[:2]:
             cons.extend("%s (%s)" % (c, item["layer"].lower()) for c in item["constraints"])
@@ -402,7 +402,7 @@ def build_block(full, session_start):
         if d["objective"]:
             out.append("Objective measures: " + " ".join("- " + x for x in d["objective"].get("measures") or []))
         out.extend(next_lines(tree, m, st, d)[:1 + len(allowed(m, st))])
-        out.append("Test each request against the objective and the constraints (rule 4). Full view: vibe-harness state --full")
+        out.append("Test each request against the objective and the constraints (rule 4). Full view: intention-harness state --full")
     if session_start:
         out.append("")
         out.append("SESSION START: before other work, ask the owner what they want to work on today, and then if "
@@ -463,7 +463,7 @@ def cmd_init(args):
 
 def cmd_log(args):
     if len(args) < 4:
-        raise HarnessError('Use: vibe-harness log <aim|frame|objective> <fact|belief|choice> <observed|owner-said> "<text>"')
+        raise HarnessError('Use: intention-harness log <aim|frame|objective> <fact|belief|choice> <observed|owner-said> "<text>"')
     layer, kind, source, text = args[0], args[1], args[2], clean(" ".join(args[3:]))
     if layer not in LAYERS:
         raise HarnessError("The layer must be one of: " + ", ".join(LAYERS))
@@ -488,7 +488,7 @@ def cmd_log(args):
 def cmd_event(args):
     m = load_machines()
     if not args:
-        raise HarnessError("Use: vibe-harness event <event> [details]. Events: " + ", ".join(m["events"]))
+        raise HarnessError("Use: intention-harness event <event> [details]. Events: " + ", ".join(m["events"]))
     name, rest = args[0], args[1:]
     spec = m["events"].get(name)
     if not spec:
@@ -570,7 +570,7 @@ def cmd_details(args):
 
 def cmd_state(args):
     block = build_block("--full" in args, False)
-    print(block or "There is no .harness folder in this project. Run: vibe-harness init")
+    print(block or "There is no .harness folder in this project. Run: intention-harness init")
 
 
 def cmd_show(args):
@@ -601,7 +601,7 @@ def cmd_hook(args):
         if block:
             print(block)
     except Exception as exc:  # noqa: BLE001
-        print("[VIBE HARNESS] The state block could not be built: %s" % exc)
+        print("[INTENTION HARNESS] The state block could not be built: %s" % exc)
 
 
 def cmd_guard(args):
@@ -612,7 +612,7 @@ def cmd_guard(args):
     target = str((data.get("tool_input") or {}).get("file_path") or "")
     if RECORD_NAME in target.replace("\\", "/").split("/"):
         sys.stderr.write("The .harness folder is the record of the harness. Do not edit it directly. "
-                         "Use the vibe-harness commands: log and event.\n")
+                         "Use the intention-harness commands: log and event.\n")
         sys.exit(2)
 
 
@@ -622,7 +622,7 @@ COMMANDS = {"init": cmd_init, "log": cmd_log, "event": cmd_event, "pane": cmd_pa
 
 def main(argv):
     if len(argv) < 2 or argv[1] not in COMMANDS:
-        print("Use: vibe-harness <%s> ..." % "|".join(c for c in COMMANDS if c not in ("hook", "guard")))
+        print("Use: intention-harness <%s> ..." % "|".join(c for c in COMMANDS if c not in ("hook", "guard")))
         return 1
     try:
         COMMANDS[argv[1]](argv[2:])

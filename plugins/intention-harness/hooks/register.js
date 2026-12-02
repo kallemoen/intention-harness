@@ -1,8 +1,8 @@
-// Vibe Harness 1.0.0: the pane over the chat box (Aim, Frame, Objective), and a details pane.
+// Intention Harness 1.1.0: the pane over the chat box (Aim, Frame, Objective), and a details pane.
 // The mod holds no state of the business. It asks the harness program for the pane data,
 // and the program works that data out from the record.
 
-const DETAILS = 'vibe-harness-details'
+const DETAILS = 'intention-harness-details'
 
 let pane = null
 let details = null
@@ -12,7 +12,7 @@ const GREY = 'inactive'
 const LABEL_WIDTH = 12
 
 async function run($, args) {
-  const result = await $.process.run(['python3', $.plugin.root + '/bin/vibe-harness', ...args])
+  const result = await $.process.run(['python3', $.plugin.root + '/bin/intention-harness', ...args])
   return result.exitCode === 0 ? JSON.parse(result.stdout) : null
 }
 
@@ -32,7 +32,7 @@ async function openDetails($) {
   } catch (err) {
     details = null
   }
-  await $.ui.open({ id: DETAILS, title: 'Vibe Harness details', focus: true, closeOnEscape: true })
+  await $.ui.open({ id: DETAILS, title: 'Intention Harness details', focus: true, closeOnEscape: true })
   $.ui.invalidate('ui.render')
 }
 
@@ -65,7 +65,7 @@ export function register(on) {
   on('classic.PostToolUse', async ($, e, next) => {
     const result = await next(e)
     const command = e && e.tool_input && e.tool_input.command
-    if (e && e.tool_name === 'Bash' && typeof command === 'string' && command.includes('vibe-harness')) await refresh($).catch(() => {})
+    if (e && e.tool_name === 'Bash' && typeof command === 'string' && command.includes('intention-harness')) await refresh($).catch(() => {})
     return result
   })
 
@@ -117,8 +117,8 @@ export function register(on) {
     const { Box, Text } = $.ui.resolve(e)
     const grey = (text) => Text({ color: GREY, children: [text] })
 
-    if (!details || !details.show) return grey('The harness is not set up in this project. Type /vibe-harness:start')
-    if (details.error) return Text({ color: 'red', children: ['The harness notes cannot be read. Type /vibe-harness:status'] })
+    if (!details || !details.show) return grey('The harness is not set up in this project. Type /intention-harness:start')
+    if (details.error) return Text({ color: 'red', children: ['The harness notes cannot be read. Type /intention-harness:status'] })
 
     const part = (label, items) => {
       if (!items || items.length === 0) return null

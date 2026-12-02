@@ -1,4 +1,4 @@
-# Vibe Harness 1.0.1
+# Intention Harness 1.1.0
 
 A Claude Code plugin for solo builders who want their product to become a business, and who drift into comfortable work. It gives Claude a world view of the business in three layers, keeps that view true, and shows it to you in a pane over the chat box.
 
@@ -18,16 +18,21 @@ Objective   10 paying users of one kind, back every week
 
 ## Install and start
 
-1. Install the plugin in Claude Code (2.1.287 or later, in the terminal or the Code tab of the desktop app).
-2. In your project, type `/vibe-harness:start`. Claude asks for your aim numbers, then about your business, one question at a time.
-3. Type `/vibe-harness:status` at any time to hear where you are.
+1. Install the plugin in Claude Code (2.1.287 or later, in the terminal or the Code tab of the desktop app):
+
+   ```
+   /plugin install intention-harness --marketplace kallemoen/intention-harness
+   ```
+
+2. In your project, type `/intention-harness:start`. Claude asks for your aim numbers, then about your business, one question at a time.
+3. Type `/intention-harness:status` at any time to hear where you are.
 
 A project with notes from version 0.x is told so. Starting again keeps the old notes in a `.harness-old-<date>` folder.
 
 ## How it works
 
 - **One state machine** with five states: Aim not set, Finding the frame, No objective, Working on the objective, Frame satisfied. It is in `machines.json` as a table of moves.
-- **Claude moves it only with events,** run as `vibe-harness event …`. An event that cannot happen now is refused, and the refusal names the state. A short name over 50 characters is refused.
+- **Claude moves it only with events,** run as `intention-harness event …`. An event that cannot happen now is refused, and the refusal names the state. A short name over 50 characters is refused.
 - **The record** is in `.harness/logs`: one log for the aim, one for the frame, and one for each objective. Lines are only added.
 - **The state is never stored.** The program works it out by replaying the record. Claude gets the full world view at chat start and a short one on each prompt. The pane shows the same state.
 - **The guard** stops Claude from editing `.harness` directly.
@@ -39,8 +44,12 @@ A project with notes from version 0.x is told so. Starting again keeps the old n
 | `tree.md` | The aim and the four frames: intention, constraints, measures, terms. |
 | `machines.json` | The state machine: states, moves and the form of each event. |
 | `rules.md` | What Claude must do, given at the start of each chat. |
-| `bin/vibe-harness` | The program: the only writer of the record. It also builds the state block and the pane data. |
+| `bin/intention-harness` | The program: the only writer of the record. It also builds the state block and the pane data. |
 | `hooks/hooks.json` | Runs the program at chat start, on each prompt, and before each file edit. |
 | `hooks/register.js` | Draws the pane over the chat box and the details pane, and adds `/harness`. |
 | `tests/pane.test.ts` | Tests for the pane. Run `claude plugin test` in the plugin folder. |
 | `skills/start`, `skills/status` | The cold start, and a status in plain words. |
+
+## License
+
+PolyForm Small Business 1.0.0. Free for one person on their own, and for a company with fewer than 100 people and under 1,000,000 USD of revenue, including on a product that earns money. A larger company needs a licence. The full text is in `LICENSE.md` at the root of the repository.

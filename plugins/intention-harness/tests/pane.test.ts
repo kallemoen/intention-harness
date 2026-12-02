@@ -2,7 +2,7 @@ import { expect, test } from 'claude-code/testing'
 
 // What Claude Code passes to a ui.render hook for the band over the chat box
 const BAND = {
-  plugin: 'vibe-harness',
+  plugin: 'intention-harness',
   component: 'AbovePrompt',
   requestId: 'band',
   viewport: { columns: 100, rows: 30 },
@@ -10,11 +10,11 @@ const BAND = {
 } as const
 
 const DETAILS = {
-  plugin: 'vibe-harness',
+  plugin: 'intention-harness',
   component: 'Pane',
-  requestId: 'vibe-harness-details',
+  requestId: 'intention-harness-details',
   viewport: { columns: 100, rows: 30 },
-  props: { title: 'Vibe Harness details', isFocused: true, bodyColumns: 80, placement: 'inline', scroll: { offset: 0, bodyRows: 20 }, view: {} },
+  props: { title: 'Intention Harness details', isFocused: true, bodyColumns: 80, placement: 'inline', scroll: { offset: 0, bodyRows: 20 }, view: {} },
 } as const
 
 const row = (label, value, status = '', need = false, dim = false, note = '') => ({ label, value, status, need, dim, note })
@@ -78,7 +78,7 @@ test('frame satisfied: one Needs you, on the frame, with its note', async ($, on
 })
 
 test('notes from an older version or that cannot be read: one line', async ($, on) => {
-  stubs(on, { show: true, one: { text: 'The harness notes cannot be read. Type /vibe-harness:status', tone: 'error' } })
+  stubs(on, { show: true, one: { text: 'The harness notes cannot be read. Type /intention-harness:status', tone: 'error' } })
   await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/work' })
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
   expect(await ui.find({ type: 'Text', text: /cannot be read/ })).toBeDefined()
@@ -112,7 +112,7 @@ test('the pane follows the events in the middle of a turn', async ($, on) => {
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
   expect(await ui.find({ type: 'Text', text: 'Set the goals of the business' })).toBeDefined()
   current = WORKING
-  await $.classic.PostToolUse({ tool_name: 'Bash', tool_input: { command: 'vibe-harness event set-objective "x" "y" --measure "z"' } })
+  await $.classic.PostToolUse({ tool_name: 'Bash', tool_input: { command: 'intention-harness event set-objective "x" "y" --measure "z"' } })
   expect(await ui.find({ type: 'Text', text: AIM })).toBeDefined()
   current = INSTALLED
   await $.classic.PostToolUse({ tool_name: 'Bash', tool_input: { command: 'ls' } })

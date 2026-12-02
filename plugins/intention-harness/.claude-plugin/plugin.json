@@ -1,7 +1,8 @@
 {
-  "name": "vibe-harness",
-  "displayName": "Vibe Harness",
-  "version": "1.0.1",
+  "name": "intention-harness",
+  "displayName": "Intention Harness",
+  "version": "1.1.0",
+  "license": "PolyForm-Small-Business-1.0.0",
   "description": "Keeps a solo software business owner on one objective: an aim, a frame and an objective, worked out from an event record and shown in a pane over the chat box.",
   "author": {
     "name": "Kalle"

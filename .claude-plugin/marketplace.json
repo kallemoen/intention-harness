@@ -1,11 +1,11 @@
 {
-  "name": "vibe-harness",
+  "name": "intention-harness",
   "description": "Keeps a solo software builder on the work that grows the business.",
   "owner": { "name": "Kalle Moen" },
   "plugins": [
     {
-      "name": "vibe-harness",
-      "source": "./plugins/vibe-harness",
+      "name": "intention-harness",
+      "source": "./plugins/intention-harness",
       "description": "An aim, a frame and an objective for your business, kept true from a record of events and shown in a pane over the chat box."
     }
   ]

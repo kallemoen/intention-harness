@@ -1,5 +1,5 @@
 {
-  "description": "Vibe Harness: the world view for Claude, the guard for the record, and the pane over the chat box",
+  "description": "Intention Harness: the world view for Claude, the guard for the record, and the pane over the chat box",
   "modules": [
     "./register.js"
   ],
@@ -9,11 +9,11 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/bin/vibe-harness\" hook rules"
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/bin/intention-harness\" hook rules"
           },
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/bin/vibe-harness\" hook session-start"
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/bin/intention-harness\" hook session-start"
           }
         ]
       }
@@ -23,7 +23,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/bin/vibe-harness\" hook prompt"
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/bin/intention-harness\" hook prompt"
           }
         ]
       }
@@ -34,7 +34,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/bin/vibe-harness\" guard"
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/bin/intention-harness\" guard"
           }
         ]
       }

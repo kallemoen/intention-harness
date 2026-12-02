@@ -23,32 +23,32 @@
   "events": {
     "set-aim": {
       "layer": "aim",
-      "use": "vibe-harness event set-aim \"<short name, 50 characters or less>\" \"<earnings target for one month>\" <months in a row>",
+      "use": "intention-harness event set-aim \"<short name, 50 characters or less>\" \"<earnings target for one month>\" <months in a row>",
       "when": "The owner has said the earnings target and the number of months. Also used later when the owner changes these numbers."
     },
     "agree-frame": {
       "layer": "frame",
-      "use": "vibe-harness event agree-frame <pmf|mbf|scale|leave> \"<where the business is, in one line>\"",
+      "use": "intention-harness event agree-frame <pmf|mbf|scale|leave> \"<where the business is, in one line>\"",
       "when": "The owner agrees where the business is. At least one fact about the business must be logged first."
     },
     "set-objective": {
       "layer": "objective",
-      "use": "vibe-harness event set-objective \"<short name, 50 characters or less>\" \"<the intention>\" --measure \"<fact a third party can observe>\" [--measure ...] [--constraint ...] [--term \"<word>: <meaning>\"]",
+      "use": "intention-harness event set-objective \"<short name, 50 characters or less>\" \"<the intention>\" --measure \"<fact a third party can observe>\" [--measure ...] [--constraint ...] [--term \"<word>: <meaning>\"]",
       "when": "The owner agrees the objective, its measures and its terms."
     },
     "close-objective": {
       "layer": "objective",
-      "use": "vibe-harness event close-objective \"<the facts that show its measures are true>\"",
+      "use": "intention-harness event close-objective \"<the facts that show its measures are true>\"",
       "when": "The facts show the objective's measures are true and the owner agrees, but the frame's measures are not all true yet."
     },
     "close-objective-met": {
       "layer": "objective",
-      "use": "vibe-harness event close-objective-met \"<the facts that show it>\"",
+      "use": "intention-harness event close-objective-met \"<the facts that show it>\"",
       "when": "The facts show the objective's measures are true, and also all the measures of the frame. The owner agrees."
     },
     "choose-frame": {
       "layer": "frame",
-      "use": "vibe-harness event choose-frame <frame id>",
+      "use": "intention-harness event choose-frame <frame id>",
       "when": "The frame is satisfied and the owner chooses which frame comes next."
     }
   }

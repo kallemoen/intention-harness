@@ -1,5 +1,17 @@
 # Release notes
 
+## 1.1.0 (2 December 2026)
+
+- **Renamed from Vibe Harness to Intention Harness.** The product doc always used this name. Everything changed with it: the plugin is `intention-harness`, the program is `bin/intention-harness`, the commands are `intention-harness ...`, and the skills are `/intention-harness:start` and `/intention-harness:status`. `/harness` and the `.harness` record folder are unchanged.
+- **A banner for the repository**, at `assets/banner.png`.
+- **An install line in the plugin README**, so the plugin directory check passes.
+- **A licence: PolyForm Small Business 1.0.0.** Free for one person on their own, and for a company under 100 people and 1,000,000 USD of revenue, including on a product that earns money. A larger company needs a licence. `LICENSE.md` is at the root of the repository, and `license` is set in `plugin.json`.
+- Nothing in the model, the state machine, the record or the pane changed.
+
+### Updating
+
+There are no published earlier versions, so nothing has to be moved. If you installed 1.0.x by hand, remove the old `vibe-harness` plugin folder first. A `.harness` record written by 1.0.x is read by 1.1.0 without any change.
+
 ## 1.0.1 (1 December 2026)
 
 - **The pane over the chat box is back to the style of 0.3.0.** A dim label column, then the value and what waits for the owner on the same line. "Needs you" is yellow and bold, and the objective is bold, as in 0.3.0.
@@ -36,7 +48,7 @@ The first official version. It follows the MVP product requirements: three layer
 
 ### Starting again
 
-- A `.harness` folder from 0.x is detected. The pane and Claude say so, and `/vibe-harness:start` moves it to `.harness-old-<date>` and starts a new record.
+- A `.harness` folder from 0.x is detected. The pane and Claude say so, and `/intention-harness:start` moves it to `.harness-old-<date>` and starts a new record.
 
 ### Tested and not tested
 
@@ -116,8 +128,8 @@ This release adds a pane above the chat box that shows where the owner is, and s
 
 - **The state is never stored.** Four small machines calculate it from the events each time: the aim, a stage, an experiment, and one machine for each activity.
 - **`machines.json` holds them as tables:** state, event, next state. The file also lists every event with the moment to record it.
-- **A new command, `vibe-harness event`.** Claude records what happened, for example `activity-started` or `result-recorded`. An event that cannot happen in the current state is refused, and the refusal names the state.
-- **A new command, `vibe-harness pane --text`.** It prints the pane as the owner sees it.
+- **A new command, `intention-harness event`.** Claude records what happened, for example `activity-started` or `result-recorded`. An event that cannot happen in the current state is refused, and the refusal names the state.
+- **A new command, `intention-harness pane --text`.** It prints the pane as the owner sees it.
 - **Experiments have a short name.** `choose` now takes a short name and a statement. The pane shows the short name.
 - **`confirm` now writes an event,** "agreed", to the log of the level.
 
@@ -141,7 +153,7 @@ This release adds a pane above the chat box that shows where the owner is, and s
 
 ### How to update
 
-Replace the old `vibe-harness` folder with the new one. In a running session, type `/reload-plugins`, or start a new session. An experiment that was open before the update shows "Agree on the plan", because it has no activities yet.
+Replace the old `intention-harness` folder with the new one. In a running session, type `/reload-plugins`, or start a new session. An experiment that was open before the update shows "Agree on the plan", because it has no activities yet.
 
 ## 0.2.0 (30 November 2026)
 
@@ -190,7 +202,7 @@ This release comes from the first test by Kalle on a real project (Weave). It ch
 
 ### How to update
 
-Replace the old `vibe-harness` folder with the new one. In a running session, type `/reload-plugins`, or start a new session.
+Replace the old `intention-harness` folder with the new one. In a running session, type `/reload-plugins`, or start a new session.
 
 ## 0.1.0 (30 November 2026)
 
