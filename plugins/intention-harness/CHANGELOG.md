@@ -1,5 +1,11 @@
 # Release notes
 
+## 1.1.1 (2 December 2026)
+
+- **The licence is now the Intention Harness License 1.0.0,** and the revenue limit is 500,000 USD instead of 1,000,000 USD. Everything else in the terms is unchanged: free for one person on their own and for a company under 100 people and under that limit, including on a product that earns money; a larger company needs a licence.
+- The licence is a changed copy of a standard source-available licence. A changed copy is no longer that standard licence, so it has its own name, and `plugin.json` now carries `LicenseRef-Intention-Harness-1.0.0` in place of an SPDX id.
+- Nothing in the software changed.
+
 ## 1.1.0 (2 December 2026)
 
 - **Renamed from Vibe Harness to Intention Harness.** The product doc always used this name. Everything changed with it: the plugin is `intention-harness`, the program is `bin/intention-harness`, the commands are `intention-harness ...`, and the skills are `/intention-harness:start` and `/intention-harness:status`. `/harness` and the `.harness` record folder are unchanged.

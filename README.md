@@ -38,13 +38,13 @@ Your notes stay in a `.harness` folder in your project.
 
 ## Status
 
-Version 1.1.0. An early version, tested by its maker. Feedback is welcome in the GitHub issues.
+Version 1.1.1. An early version, tested by its maker. Feedback is welcome in the GitHub issues.
 
 ## License
 
-PolyForm Small Business 1.0.0. In plain words:
+Intention Harness License 1.0.0. In plain words:
 
-- You may use it, change it and share it if you are on your own, or in a company with fewer than 100 people and under 1,000,000 USD of revenue in the last tax year.
+- You may use it, change it and share it if you are on your own, or in a company with fewer than 100 people and under 500,000 USD of revenue in the last tax year.
 - You may use it on a product that earns money, as long as you are under those limits.
 - A company over those limits needs a licence from me.
 

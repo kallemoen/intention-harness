@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Intention Harness 1.1.0: one state machine for a solo software business.
+"""Intention Harness 1.1.1: one state machine for a solo software business.
 
 Three layers: the aim (fixed shape, the owner sets its numbers), the frame (one
 of four stages) and the objective (written case by case). The record in

@@ -1,8 +1,8 @@
 {
   "name": "intention-harness",
   "displayName": "Intention Harness",
-  "version": "1.1.0",
-  "license": "PolyForm-Small-Business-1.0.0",
+  "version": "1.1.1",
+  "license": "LicenseRef-Intention-Harness-1.0.0",
   "description": "Keeps a solo software business owner on one objective: an aim, a frame and an objective, worked out from an event record and shown in a pane over the chat box.",
   "author": {
     "name": "Kalle"

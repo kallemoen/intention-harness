@@ -1,4 +1,4 @@
-# Intention Harness 1.1.0
+# Intention Harness 1.1.1
 
 A Claude Code plugin for solo builders who want their product to become a business, and who drift into comfortable work. It gives Claude a world view of the business in three layers, keeps that view true, and shows it to you in a pane over the chat box.
 
@@ -52,4 +52,4 @@ A project with notes from version 0.x is told so. Starting again keeps the old n
 
 ## License
 
-PolyForm Small Business 1.0.0. Free for one person on their own, and for a company with fewer than 100 people and under 1,000,000 USD of revenue, including on a product that earns money. A larger company needs a licence. The full text is in `LICENSE.md` at the root of the repository.
+Intention Harness License 1.0.0. Free for one person on their own, and for a company with fewer than 100 people and under 500,000 USD of revenue, including on a product that earns money. A larger company needs a licence. The full text is in `LICENSE.md` at the root of the repository.

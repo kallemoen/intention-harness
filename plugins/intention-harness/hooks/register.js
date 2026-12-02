@@ -1,4 +1,4 @@
-// Intention Harness 1.1.0: the pane over the chat box (Aim, Frame, Objective), and a details pane.
+// Intention Harness 1.1.1: the pane over the chat box (Aim, Frame, Objective), and a details pane.
 // The mod holds no state of the business. It asks the harness program for the pane data,
 // and the program works that data out from the record.
 
