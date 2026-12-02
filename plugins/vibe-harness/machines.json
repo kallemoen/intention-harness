@@ -1,0 +1,55 @@
+{
+  "about": "The harness as one state machine. Each move is: state, event, next state. The program replays the record through these moves to find the state; the state is never stored. An event with no move from the current state is refused. log is not an event of this machine: a fact, belief or choice can be logged in every state.",
+  "start": "no-aim",
+  "states": {
+    "no-aim": "Aim not set. Pane step 1.",
+    "finding-frame": "Finding the frame. Pane step 2.",
+    "no-objective": "No objective. Pane steps 3, 6 and 8.",
+    "working": "Working on the objective. Pane step 4.",
+    "frame-satisfied": "Frame satisfied. Pane step 7."
+  },
+  "moves": [
+    ["no-aim", "set-aim", "finding-frame"],
+    ["finding-frame", "set-aim", "finding-frame"],
+    ["no-objective", "set-aim", "no-objective"],
+    ["working", "set-aim", "working"],
+    ["frame-satisfied", "set-aim", "frame-satisfied"],
+    ["finding-frame", "agree-frame", "no-objective"],
+    ["no-objective", "set-objective", "working"],
+    ["working", "close-objective", "no-objective"],
+    ["working", "close-objective-met", "frame-satisfied"],
+    ["frame-satisfied", "choose-frame", "no-objective"]
+  ],
+  "events": {
+    "set-aim": {
+      "layer": "aim",
+      "use": "vibe-harness event set-aim \"<short name, 50 characters or less>\" \"<earnings target for one month>\" <months in a row>",
+      "when": "The owner has said the earnings target and the number of months. Also used later when the owner changes these numbers."
+    },
+    "agree-frame": {
+      "layer": "frame",
+      "use": "vibe-harness event agree-frame <pmf|mbf|scale|leave> \"<where the business is, in one line>\"",
+      "when": "The owner agrees where the business is. At least one fact about the business must be logged first."
+    },
+    "set-objective": {
+      "layer": "objective",
+      "use": "vibe-harness event set-objective \"<short name, 50 characters or less>\" \"<the intention>\" --measure \"<fact a third party can observe>\" [--measure ...] [--constraint ...] [--term \"<word>: <meaning>\"]",
+      "when": "The owner agrees the objective, its measures and its terms."
+    },
+    "close-objective": {
+      "layer": "objective",
+      "use": "vibe-harness event close-objective \"<the facts that show its measures are true>\"",
+      "when": "The facts show the objective's measures are true and the owner agrees, but the frame's measures are not all true yet."
+    },
+    "close-objective-met": {
+      "layer": "objective",
+      "use": "vibe-harness event close-objective-met \"<the facts that show it>\"",
+      "when": "The facts show the objective's measures are true, and also all the measures of the frame. The owner agrees."
+    },
+    "choose-frame": {
+      "layer": "frame",
+      "use": "vibe-harness event choose-frame <frame id>",
+      "when": "The frame is satisfied and the owner chooses which frame comes next."
+    }
+  }
+}

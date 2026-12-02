@@ -1,0 +1,636 @@
+#!/usr/bin/env python3
+"""Vibe Harness 1.0.0: one state machine for a solo software business.
+
+Three layers: the aim (fixed shape, the owner sets its numbers), the frame (one
+of four stages) and the objective (written case by case). The record in
+.harness holds one log for each layer. Lines are only added. The state is never
+stored: it is worked out each time by replaying the record through
+machines.json. This program is the only writer of the record.
+"""
+import datetime
+import glob
+import json
+import os
+import shutil
+import sys
+
+PLUGIN_ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+TREE_FILE = os.path.join(PLUGIN_ROOT, "tree.md")
+RULES_FILE = os.path.join(PLUGIN_ROOT, "rules.md")
+MACHINES_FILE = os.path.join(PLUGIN_ROOT, "machines.json")
+RECORD_NAME = ".harness"
+RECORD_VERSION = "1"
+KINDS = ("fact", "belief", "choice")
+SOURCES = ("observed", "owner-said")
+LAYERS = ("aim", "frame", "objective")
+SHORT_LIMIT = 50
+MAX_BLOCK = 9000
+SECTIONS = {"definition": "definition", "constraints": "constraints", "measures": "measures",
+            "terms": "terms", "owner sets": "owner_sets", "notes": "notes"}
+STATE_NAMES = {"no-aim": "Aim not set", "finding-frame": "Finding the frame", "no-objective": "No objective",
+               "working": "Working on the objective", "frame-satisfied": "Frame satisfied"}
+
+
+class HarnessError(Exception):
+    pass
+
+
+def clean(text):
+    return " ".join(str(text).split())
+
+
+def cut(text, limit):
+    text = clean(text)
+    return text if len(text) <= limit else text[:limit - 1].rstrip() + "…"
+
+
+# ---------- the tree ----------
+
+def parse_tree(path=TREE_FILE):
+    tree, order, cur, section = {}, [], None, None
+    with open(path, encoding="utf-8") as f:
+        for raw in f:
+            line = raw.rstrip("\n")
+            if line.startswith("# "):
+                ident = line[2:].strip()
+                cur = {"id": ident, "name": ident, "short": "", "frame": False, "next": [], "definition": "",
+                       "constraints": [], "measures": [], "terms": [], "owner_sets": [], "notes": []}
+                tree[ident] = cur
+                order.append(ident)
+                section = None
+                continue
+            if cur is None:
+                continue
+            if line.startswith("## "):
+                section = SECTIONS.get(line[3:].strip().lower())
+                continue
+            text = line.strip()
+            if not text:
+                continue
+            if section is None:
+                if ":" in text:
+                    key, value = [p.strip() for p in text.split(":", 1)]
+                    key = key.lower()
+                    if key in ("name", "short"):
+                        cur[key] = value
+                    elif key == "frame":
+                        cur["frame"] = value.lower() in ("yes", "true")
+                    elif key == "next":
+                        cur["next"] = [v.strip() for v in value.split(",") if v.strip()]
+                continue
+            if section == "definition":
+                cur["definition"] = (cur["definition"] + " " + text).strip()
+            else:
+                cur[section].append(text[2:].strip() if text.startswith("- ") else text)
+    if "aim" not in tree:
+        raise HarnessError("The tree file has no aim.")
+    return tree
+
+
+def frames(tree):
+    return [k for k, v in tree.items() if v["frame"]]
+
+
+# ---------- the record ----------
+
+def project_dir():
+    return os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
+
+
+def find_record():
+    env = os.environ.get("CLAUDE_PROJECT_DIR")
+    if env and os.path.isdir(os.path.join(env, RECORD_NAME)):
+        return os.path.join(env, RECORD_NAME)
+    cur = os.getcwd()
+    while True:
+        cand = os.path.join(cur, RECORD_NAME)
+        if os.path.isdir(cand):
+            return cand
+        parent = os.path.dirname(cur)
+        if parent == cur:
+            return None
+        cur = parent
+
+
+def record_version(rec):
+    path = os.path.join(rec, "VERSION")
+    if not os.path.exists(path):
+        return None
+    with open(path, encoding="utf-8") as f:
+        return f.read().strip()
+
+
+def is_old(rec):
+    return record_version(rec) != RECORD_VERSION
+
+
+def need_record():
+    rec = find_record()
+    if not rec:
+        raise HarnessError("There is no .harness folder in this project. Run: vibe-harness init")
+    if is_old(rec):
+        raise HarnessError("The .harness folder is from an older version of the harness. Run: vibe-harness init "
+                           "(it keeps the old notes as a backup and starts a new record).")
+    return rec
+
+
+def log_path(rec, name):
+    return os.path.join(rec, "logs", name + ".log")
+
+
+def read_lines(rec):
+    """Every line of every log, in the order it was written."""
+    out = []
+    for path in glob.glob(os.path.join(rec, "logs", "*.log")):
+        name = os.path.basename(path)[:-4]
+        with open(path, encoding="utf-8") as f:
+            for raw in f:
+                raw = raw.rstrip("\n")
+                if not raw.strip():
+                    continue
+                parts = raw.split(" | ", 4)
+                if len(parts) < 5 or not parts[0].isdigit():
+                    raise HarnessError("A line in %s.log cannot be read: %s" % (name, raw[:80]))
+                seq, date, kind, source, text = parts
+                out.append({"seq": int(seq), "date": date, "kind": kind, "source": source, "text": text, "log": name})
+    out.sort(key=lambda x: x["seq"])
+    return out
+
+
+def append(rec, log_name, kind, source, text):
+    lines = read_lines(rec)
+    seq = (lines[-1]["seq"] + 1) if lines else 1
+    line = "%d | %s | %s | %s | %s" % (seq, datetime.date.today().isoformat(), kind, source, text)
+    os.makedirs(os.path.join(rec, "logs"), exist_ok=True)
+    with open(log_path(rec, log_name), "a", encoding="utf-8") as f:
+        f.write(line + "\n")
+    return line
+
+
+def event_of(line):
+    if line["kind"] != "event":
+        return None
+    name, _, payload = line["text"].partition(" ")
+    try:
+        args = json.loads(payload) if payload else {}
+    except ValueError:
+        args = {}
+    return name, args
+
+
+# ---------- the machine ----------
+
+def load_machines():
+    with open(MACHINES_FILE, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def step(m, state, event):
+    for a, ev, b in m["moves"]:
+        if a == state and ev == event:
+            return b
+    return None
+
+
+def replay(tree, m, lines):
+    """The state and the data, worked out from the record."""
+    st = m["start"]
+    d = {"aim": None, "frame": None, "frame_note": "", "objective": None, "n": 0, "last": "",
+         "facts": {"aim": 0, "frame": 0, "objective": 0}, "since_frame_facts": 0, "closed": []}
+    for ln in lines:
+        ev = event_of(ln)
+        if ev is None:
+            if ln["kind"] in KINDS:
+                layer = ln["log"].split("-")[0]
+                if layer in d["facts"]:
+                    d["facts"][layer] += 1
+                if st == "finding-frame":
+                    d["since_frame_facts"] += 1
+            continue
+        name, a = ev
+        nxt = step(m, st, name)
+        if nxt is None:
+            continue
+        if name == "set-aim":
+            d["aim"] = {"short": a.get("short", ""), "target": a.get("target", ""), "months": a.get("months", "")}
+        elif name == "agree-frame":
+            d["frame"], d["frame_note"] = a.get("frame"), a.get("note", "")
+        elif name == "set-objective":
+            d["n"] += 1
+            d["objective"] = dict(a, n=d["n"])
+            d["last"] = ""
+        elif name in ("close-objective", "close-objective-met"):
+            if d["objective"]:
+                d["closed"].append({"n": d["objective"]["n"], "short": d["objective"].get("short", ""),
+                                    "facts": a.get("facts", "")})
+                d["last"] = d["objective"].get("short", "")
+            d["objective"] = None
+        elif name == "choose-frame":
+            d["frame"], d["frame_note"], d["last"] = a.get("frame"), "", ""
+        st = nxt
+    return st, d
+
+
+def current(rec):
+    tree = parse_tree()
+    m = load_machines()
+    lines = read_lines(rec)
+    st, d = replay(tree, m, lines)
+    return tree, m, lines, st, d
+
+
+def allowed(m, st):
+    return [ev for a, ev, b in m["moves"] if a == st]
+
+
+# ---------- the world view ----------
+
+def aim_text(tree, d):
+    return d["aim"]["short"] if d["aim"] else ""
+
+
+def layer_details(tree, st, d):
+    """Definition, constraints, measures and terms of each layer that is set."""
+    out = []
+    aim = tree["aim"]
+    measures = list(aim["measures"])
+    if d["aim"]:
+        measures.append("Earnings target: %s a month. Months in a row: %s." % (d["aim"]["target"], d["aim"]["months"]))
+    out.append({"layer": "Aim", "value": aim_text(tree, d) or "Not set", "intention": aim["definition"],
+                "constraints": aim["constraints"], "measures": measures, "terms": aim["terms"]})
+    if d["frame"]:
+        fr = tree[d["frame"]]
+        out.append({"layer": "Frame", "value": fr["short"] or fr["name"], "intention": fr["definition"],
+                    "constraints": fr["constraints"], "measures": fr["measures"], "terms": fr["terms"],
+                    "note": d["frame_note"]})
+    if d["objective"]:
+        o = d["objective"]
+        out.append({"layer": "Objective", "value": o.get("short", ""), "intention": o.get("intention", ""),
+                    "constraints": (o.get("constraints") or []) + ["All constraints of the frame and the aim."],
+                    "measures": o.get("measures") or [], "terms": o.get("terms") or []})
+    return out
+
+
+def derive_pane():
+    """The pane over the chat box, as data. Worked out from the record."""
+    rec = find_record()
+    if not rec:
+        return {"show": False}
+    if is_old(rec):
+        return {"show": True, "one": {"text": "These notes are from an older version. Type /vibe-harness:start to begin "
+                                              "again; the old notes are kept.", "tone": "dim"}}
+    try:
+        tree, m, lines, st, d = current(rec)
+        need = "Needs you"
+        aim = {"label": "Aim", "value": aim_text(tree, d), "dim": False, "status": "", "need": False, "note": ""}
+        frame = {"label": "Frame", "value": "", "dim": False, "status": "Not set", "need": False, "note": ""}
+        obj = {"label": "Objective", "value": "", "dim": False, "status": "Not set", "need": False, "note": ""}
+        if st == "no-aim":
+            aim.update({"value": "Set the goals of the business", "dim": True, "status": need, "need": True})
+        elif st == "finding-frame":
+            frame.update({"value": "Define the state of the business", "dim": True, "status": need, "need": True})
+        else:
+            fr = tree.get(d["frame"] or "", {})
+            frame.update({"value": fr.get("short") or fr.get("name", ""), "status": ""})
+            if st == "no-objective":
+                obj.update({"value": "Set an objective", "dim": True, "status": need, "need": True})
+            elif st == "working":
+                obj.update({"value": d["objective"].get("short", ""), "status": ""})
+            elif st == "frame-satisfied":
+                frame.update({"status": need, "need": True, "note": "Measures met. Choose the next frame."})
+        last = "Last reached: " + d["last"] if (st == "no-objective" and d["last"]) else ""
+        return {"show": True, "one": None, "state": st, "rows": [aim, frame, obj], "last": last}
+    except Exception as exc:  # noqa: BLE001
+        return {"show": True, "one": {"text": "The harness notes cannot be read. Type /vibe-harness:status",
+                                      "tone": "error"}, "error": str(exc)}
+
+
+def derive_details():
+    rec = find_record()
+    if not rec or is_old(rec):
+        return {"show": False}
+    try:
+        tree, m, lines, st, d = current(rec)
+        return {"show": True, "state": STATE_NAMES[st], "layers": layer_details(tree, st, d)}
+    except Exception as exc:  # noqa: BLE001
+        return {"show": True, "error": str(exc), "layers": []}
+
+
+def pane_text(p):
+    if not p.get("show"):
+        return "(no pane: the harness is not set up in this project)"
+    if p.get("one"):
+        return p["one"]["text"]
+    out = []
+    for r in p["rows"]:
+        right = ("  [%s]" % r["status"]) if r["status"] else ""
+        out.append("%-10s %s%s" % (r["label"], cut(r["value"], 60) if r["value"] else "", right))
+        if r["note"]:
+            out.append("%-10s %s" % ("", r["note"]))
+    if p.get("last"):
+        out.append("%-10s %s" % ("", p["last"]))
+    return "\n".join(out)
+
+
+# ---------- the state block for Claude ----------
+
+def def_lines(title, item, measures=None, terms=True):
+    out = ["%s: %s" % (title, item.get("value", ""))]
+    if item.get("intention"):
+        out.append("  Intention: " + item["intention"])
+    for key, label in (("constraints", "Constraints"), ("measures", "Measures")):
+        vals = item.get(key) or []
+        if vals:
+            out.append("  %s:" % label)
+            out.extend("    - " + v for v in vals)
+    if terms and item.get("terms"):
+        out.append("  Terms:")
+        out.extend("    - " + v for v in item["terms"])
+    if item.get("note"):
+        out.append("  Where the business is (agreed): " + item["note"])
+    return out
+
+
+def next_lines(tree, m, st, d):
+    out = ["STATE: %s. Events allowed now:" % STATE_NAMES[st]]
+    for ev in allowed(m, st):
+        spec = m["events"][ev]
+        out.append("  - %s. When: %s" % (spec["use"], spec["when"]))
+    if st == "frame-satisfied" and d["frame"]:
+        nxt = tree[d["frame"]]["next"]
+        out.append("  Frames that can follow %s: %s" % (d["frame"], ", ".join(
+            "%s (%s)" % (k, tree[k]["name"]) for k in nxt)))
+    if st == "finding-frame":
+        out.append("  Frames: " + "; ".join("%s = %s: %s" % (k, tree[k]["name"], tree[k]["definition"]) for k in frames(tree)))
+    out.append('  Any time: vibe-harness log <aim|frame|objective> <fact|belief|choice> <observed|owner-said> "<text>"')
+    return out
+
+
+def build_block(full, session_start):
+    rec = find_record()
+    if not rec:
+        return ""
+    if is_old(rec):
+        return ("[VIBE HARNESS] The .harness folder in this project is from an older version of the harness. "
+                "Tell the owner in one sentence, and offer to start again with /vibe-harness:start. "
+                "Starting again keeps the old notes as a backup.")
+    tree, m, lines, st, d = current(rec)
+    layers = layer_details(tree, st, d)
+    if full:
+        out = ["[VIBE HARNESS] The world view, worked out from the record in .harness.", ""]
+        for item in layers:
+            out.extend(def_lines(item["layer"].upper(), item))
+            out.append("")
+        out.extend(next_lines(tree, m, st, d))
+        notes = [ln for ln in lines if ln["kind"] in KINDS][-12:]
+        out.append("")
+        out.append("Notes from the record (last %d):" % len(notes) if notes else "Notes from the record: none")
+        out.extend("  %s [%s, %s, %s] %s" % (ln["date"], ln["log"], ln["kind"], ln["source"], ln["text"]) for ln in notes)
+        if len("\n".join(out)) > MAX_BLOCK:
+            out = ["[VIBE HARNESS] The world view (terms left out to save space; run vibe-harness show)."]
+            for item in layers:
+                out.extend(def_lines(item["layer"].upper(), item, terms=False))
+            out.extend(next_lines(tree, m, st, d))
+    else:
+        names = " | ".join("%s: %s" % (i["layer"], i["value"]) for i in layers)
+        out = ["[VIBE HARNESS] " + names]
+        cons = []
+        for item in layers[:2]:
+            cons.extend("%s (%s)" % (c, item["layer"].lower()) for c in item["constraints"])
+        if cons:
+            out.append("Constraints: " + " ".join("- " + c for c in cons))
+        if d["objective"]:
+            out.append("Objective measures: " + " ".join("- " + x for x in d["objective"].get("measures") or []))
+        out.extend(next_lines(tree, m, st, d)[:1 + len(allowed(m, st))])
+        out.append("Test each request against the objective and the constraints (rule 4). Full view: vibe-harness state --full")
+    if session_start:
+        out.append("")
+        out.append("SESSION START: before other work, ask the owner what they want to work on today, and then if "
+                   "something changed since last time. One question at a time.")
+    return "\n".join(out)
+
+
+def read_rules():
+    with open(RULES_FILE, encoding="utf-8") as f:
+        return f.read().strip()
+
+
+# ---------- commands ----------
+
+def parse_flags(args):
+    pos, flags = [], {"measure": [], "constraint": [], "term": []}
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a.startswith("--") and a[2:] in flags:
+            if i + 1 >= len(args):
+                raise HarnessError("%s needs a value." % a)
+            flags[a[2:]].append(clean(args[i + 1]))
+            i += 2
+            continue
+        pos.append(a)
+        i += 1
+    return pos, flags
+
+
+def check_short(short):
+    short = clean(short)
+    if not short:
+        raise HarnessError("The short name is empty.")
+    if len(short) > SHORT_LIMIT:
+        raise HarnessError("The short name is %d characters; the limit is %d. Write a shorter one: it is what the "
+                           "owner sees in the pane." % (len(short), SHORT_LIMIT))
+    return short
+
+
+def cmd_init(args):
+    tree = parse_tree()
+    rec = os.path.join(project_dir(), RECORD_NAME)
+    if os.path.isdir(rec):
+        if not is_old(rec):
+            raise HarnessError("This project already has a record: " + rec)
+        stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+        backup = os.path.join(project_dir(), ".harness-old-" + stamp)
+        shutil.move(rec, backup)
+        print("The old record is kept at %s." % backup)
+    os.makedirs(os.path.join(rec, "logs"), exist_ok=True)
+    with open(os.path.join(rec, "VERSION"), "w", encoding="utf-8") as f:
+        f.write(RECORD_VERSION + "\n")
+    print("Made the record at %s. The state is: %s." % (rec, STATE_NAMES[load_machines()["start"]]))
+    print("Next: ask the owner for the earnings target and the number of months, then run set-aim.")
+    _ = tree
+
+
+def cmd_log(args):
+    if len(args) < 4:
+        raise HarnessError('Use: vibe-harness log <aim|frame|objective> <fact|belief|choice> <observed|owner-said> "<text>"')
+    layer, kind, source, text = args[0], args[1], args[2], clean(" ".join(args[3:]))
+    if layer not in LAYERS:
+        raise HarnessError("The layer must be one of: " + ", ".join(LAYERS))
+    if kind not in KINDS:
+        raise HarnessError("The kind must be one of: " + ", ".join(KINDS))
+    if source not in SOURCES:
+        raise HarnessError("The source must be one of: " + ", ".join(SOURCES))
+    if not text:
+        raise HarnessError("The text is empty.")
+    rec = need_record()
+    tree, m, lines, st, d = current(rec)
+    name = layer
+    if layer == "objective":
+        if not d["objective"]:
+            raise HarnessError("There is no open objective. Log it at the frame or the aim. The state is: %s."
+                               % STATE_NAMES[st])
+        name = "objective-%d" % d["objective"]["n"]
+    line = append(rec, name, kind, source, text)
+    print("Recorded: " + line)
+
+
+def cmd_event(args):
+    m = load_machines()
+    if not args:
+        raise HarnessError("Use: vibe-harness event <event> [details]. Events: " + ", ".join(m["events"]))
+    name, rest = args[0], args[1:]
+    spec = m["events"].get(name)
+    if not spec:
+        raise HarnessError("Unknown event: %s. Events: %s" % (name, ", ".join(m["events"])))
+    rec = need_record()
+    tree, _, lines, st, d = current(rec)
+    if step(m, st, name) is None:
+        raise HarnessError("%s cannot happen now. The state is: %s. Events allowed now: %s."
+                           % (name, STATE_NAMES[st], ", ".join(allowed(m, st)) or "none"))
+    pos, flags = parse_flags(rest)
+    usage = "Use: " + spec["use"]
+    payload, log_name = {}, spec["layer"]
+    if name == "set-aim":
+        if len(pos) != 3:
+            raise HarnessError(usage)
+        short = check_short(pos[0])
+        target = clean(pos[1])
+        if not target:
+            raise HarnessError("The earnings target is empty.")
+        try:
+            months = int(pos[2])
+        except ValueError:
+            raise HarnessError("The number of months must be a whole number.")
+        if months < 1:
+            raise HarnessError("The number of months must be 1 or more.")
+        payload = {"short": short, "target": target, "months": months}
+    elif name == "agree-frame":
+        if len(pos) < 1:
+            raise HarnessError(usage)
+        fr = pos[0]
+        if fr not in frames(tree):
+            raise HarnessError("Unknown frame: %s. Frames: %s." % (fr, ", ".join(frames(tree))))
+        if d["since_frame_facts"] < 1:
+            raise HarnessError("No fact about the business is logged yet. Log what the owner told you first. "
+                               "The state is: %s." % STATE_NAMES[st])
+        payload = {"frame": fr, "note": clean(" ".join(pos[1:]))}
+    elif name == "set-objective":
+        if len(pos) != 2:
+            raise HarnessError(usage)
+        short = check_short(pos[0])
+        intention = clean(pos[1])
+        if not intention:
+            raise HarnessError("The intention is empty.")
+        if not flags["measure"]:
+            raise HarnessError("An objective needs at least one --measure: a fact a third party can observe.")
+        payload = {"short": short, "intention": intention, "measures": flags["measure"],
+                   "constraints": flags["constraint"], "terms": flags["term"]}
+        log_name = "objective-%d" % (d["n"] + 1)
+    elif name in ("close-objective", "close-objective-met"):
+        facts = clean(" ".join(pos))
+        if not facts:
+            raise HarnessError("Say which facts show that the measures are true. " + usage)
+        payload = {"facts": facts}
+        log_name = "objective-%d" % d["objective"]["n"]
+    elif name == "choose-frame":
+        if len(pos) != 1:
+            raise HarnessError(usage)
+        fr = pos[0]
+        nxt = tree[d["frame"]]["next"] if d["frame"] else frames(tree)
+        if fr not in nxt:
+            raise HarnessError("%s cannot follow %s. Frames that can follow: %s." % (fr, d["frame"], ", ".join(nxt)))
+        payload = {"frame": fr}
+    line = append(rec, log_name, "event", "owner-said", name + " " + json.dumps(payload, ensure_ascii=False))
+    if name in ("close-objective", "close-objective-met"):
+        append(rec, "frame", "fact", "observed", "Objective reached: %s. %s" % (d["objective"].get("short", ""), payload["facts"]))
+    print("Recorded: " + line)
+    print("The pane now shows:")
+    print(pane_text(derive_pane()))
+
+
+def cmd_pane(args):
+    p = derive_pane()
+    print(pane_text(p) if "--text" in args else json.dumps(p, ensure_ascii=False))
+
+
+def cmd_details(args):
+    print(json.dumps(derive_details(), ensure_ascii=False))
+
+
+def cmd_state(args):
+    block = build_block("--full" in args, False)
+    print(block or "There is no .harness folder in this project. Run: vibe-harness init")
+
+
+def cmd_show(args):
+    rec = need_record()
+    tree, m, lines, st, d = current(rec)
+    print(build_block(True, False))
+    print("")
+    print("The whole record:")
+    for ln in lines:
+        print("  %d %s [%s] %s %s: %s" % (ln["seq"], ln["date"], ln["log"], ln["kind"], ln["source"], ln["text"]))
+
+
+def cmd_hook(args):
+    """Called by the hooks. A broken harness must never block the chat."""
+    try:
+        event = args[0] if args else ""
+        try:
+            raw = sys.stdin.read()
+            data = json.loads(raw) if raw.strip() else {}
+        except Exception:
+            data = {}
+        if event == "rules":
+            block = read_rules() if find_record() else ""
+        elif event == "session-start":
+            block = build_block(True, data.get("source", "startup") in ("startup", "clear"))
+        else:
+            block = build_block(False, False)
+        if block:
+            print(block)
+    except Exception as exc:  # noqa: BLE001
+        print("[VIBE HARNESS] The state block could not be built: %s" % exc)
+
+
+def cmd_guard(args):
+    try:
+        data = json.loads(sys.stdin.read() or "{}")
+    except Exception:
+        return
+    target = str((data.get("tool_input") or {}).get("file_path") or "")
+    if RECORD_NAME in target.replace("\\", "/").split("/"):
+        sys.stderr.write("The .harness folder is the record of the harness. Do not edit it directly. "
+                         "Use the vibe-harness commands: log and event.\n")
+        sys.exit(2)
+
+
+COMMANDS = {"init": cmd_init, "log": cmd_log, "event": cmd_event, "pane": cmd_pane, "details": cmd_details,
+            "state": cmd_state, "show": cmd_show, "hook": cmd_hook, "guard": cmd_guard}
+
+
+def main(argv):
+    if len(argv) < 2 or argv[1] not in COMMANDS:
+        print("Use: vibe-harness <%s> ..." % "|".join(c for c in COMMANDS if c not in ("hook", "guard")))
+        return 1
+    try:
+        COMMANDS[argv[1]](argv[2:])
+    except HarnessError as exc:
+        print("Not done: %s" % exc)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

@@ -1,0 +1,9 @@
+{
+  "name": "vibe-harness",
+  "displayName": "Vibe Harness",
+  "version": "1.0.1",
+  "description": "Keeps a solo software business owner on one objective: an aim, a frame and an objective, worked out from an event record and shown in a pane over the chat box.",
+  "author": {
+    "name": "Kalle"
+  }
+}
