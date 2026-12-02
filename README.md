@@ -2,9 +2,9 @@
 
 # Intention Harness
 
-A Claude Code plugin for solo builders who want their product to become a business.
+Most AI tools give the AI more ways to act. This one changes how the AI thinks. It gives your AI the bigger picture of your business, so that all its work is aligned with what is essential right now. The result is an AI that does not only build what you ask for. It also helps you to stay on the work that gets you users who pay.
 
-Building with AI is fast, so it is easy to spend a day on features and refactors that feel like progress but do not grow the business. The Intention Harness gives Claude a picture of your business in three layers, keeps that picture true, and shows it to you in a small pane over the chat box:
+It holds that picture in three layers, keeps it true, and shows it to you in a small pane over the chat box:
 
 - **Aim:** a software business that earns on its own. You set the numbers: how much a month, for how many months.
 - **Frame:** where the business is now, for example Product/Market Fit.
