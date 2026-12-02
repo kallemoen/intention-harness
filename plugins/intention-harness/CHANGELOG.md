@@ -1,5 +1,10 @@
 # Release notes
 
+## 1.1.2 (2 December 2026)
+
+- **The 500,000 USD revenue limit is now in today's money.** It was anchored to 2019, which made the real limit about 620,000 USD today. The clause now reads `500,000 USD (2026)`. The inflation adjustment still applies, from this year on.
+- Nothing else in the licence changed, and nothing in the software changed.
+
 ## 1.1.1 (2 December 2026)
 
 - **The licence is now the Intention Harness License 1.0.0,** and the revenue limit is 500,000 USD instead of 1,000,000 USD. Everything else in the terms is unchanged: free for one person on their own and for a company under 100 people and under that limit, including on a product that earns money; a larger company needs a licence.

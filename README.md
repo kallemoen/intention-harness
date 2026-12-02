@@ -38,7 +38,7 @@ Your notes stay in a `.harness` folder in your project.
 
 ## Status
 
-Version 1.1.1. An early version, tested by its maker. Feedback is welcome in the GitHub issues.
+Version 1.1.2. An early version, tested by its maker. Feedback is welcome in the GitHub issues.
 
 ## License
 

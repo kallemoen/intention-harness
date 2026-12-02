@@ -1,4 +1,4 @@
-# Intention Harness 1.1.1
+# Intention Harness 1.1.2
 
 A Claude Code plugin for solo builders who want their product to become a business, and who drift into comfortable work. It gives Claude a world view of the business in three layers, keeps that view true, and shows it to you in a pane over the chat box.
 
