@@ -1,4 +1,4 @@
-// Intention Harness 1.1.2: the pane over the chat box (Aim, Frame, Objective), and a details pane.
+// Intention Harness 1.2.0: the pane over the chat box (Aim, Frame, Objective), and a details pane.
 // The mod holds no state of the business. It asks the harness program for the pane data,
 // and the program works that data out from the record.
 
@@ -7,9 +7,21 @@ const DETAILS = 'intention-harness-details'
 let pane = null
 let details = null
 
-// The details pane uses the theme's grey for its labels.
+// The band over the chat box uses the theme's grey, so it sits in the app.
 const GREY = 'inactive'
 const LABEL_WIDTH = 12
+
+// The details pane uses the design's own palette, which does not follow the
+// light and dark theme: it is a light panel wherever it is drawn.
+const C = {
+  paper: '#ffffff', card: '#fafaf7', rule: '#dcdcd6',
+  ink: '#2e2e2c', body: '#4a4a47', dim: '#6e6e6a', label: '#5f5e5a',
+  aim: '#DF3300', frame: '#EDAC3A', objective: '#015CF9',
+}
+const CHIP = { aim: C.aim, frame: C.frame, objective: C.objective }
+
+// Which layers are open in the details pane. The frame opens first.
+const open = { aim: false, frame: true, objective: false }
 
 async function run($, args) {
   const result = await $.process.run(['python3', $.plugin.root + '/bin/intention-harness', ...args])
@@ -111,31 +123,123 @@ export function register(on) {
     })
   })
 
-  // The details pane: opened with /harness, closed with Escape
+  // The details pane: opened with /harness, closed with Escape.
+  // One row per layer; pressing a row opens it. The frame's row also draws the
+  // map of the frames, which the program builds from the tree.
   on('ui.render', { component: 'Pane' }, async ($, e, next) => {
     if (e.requestId !== DETAILS) return next(e)
-    const { Box, Text } = $.ui.resolve(e)
-    const grey = (text) => Text({ color: GREY, children: [text] })
+    const { Box, Text, Button, Svg } = $.ui.resolve(e)
 
-    if (!details || !details.show) return grey('The harness is not set up in this project. Type /intention-harness:start')
-    if (details.error) return Text({ color: 'red', children: ['The harness notes cannot be read. Type /intention-harness:status'] })
+    const caption = (text) =>
+      Text({ color: C.dim, weight: 'medium', children: [text.toUpperCase()] })
+    const body = (text) => Text({ color: C.body, children: [text] })
 
-    const part = (label, items) => {
-      if (!items || items.length === 0) return null
-      return Box({ flexDirection: 'column', marginTop: 1, children: [grey(label), ...items.map((x) => Text({ children: [x] }))] })
+    if (!details || !details.show) {
+      return Text({ color: C.dim, children: ['The harness is not set up in this project. Type /intention-harness:start'] })
     }
-    const layer = (l) => Box({
+    if (details.error) {
+      return Text({ color: 'red', children: ['The harness notes cannot be read. Type /intention-harness:status'] })
+    }
+
+    const section = (title, items) => {
+      const list = (items || []).filter(Boolean)
+      if (list.length === 0) return null
+      return Box({
+        flexDirection: 'column',
+        children: [caption(title), ...list.map((x) => body(list.length > 1 ? '· ' + x : x))],
+      })
+    }
+
+    // What was written down about this layer, each line dated and sourced
+    const why = (layer) => {
+      const lines = layer.why || []
+      if (lines.length === 0 && !layer.note) return null
+      const children = [caption('Why you are here')]
+      if (layer.note) children.push(body('Agreed with you: ' + layer.note))
+      for (const w of lines) {
+        children.push(Box({
+          flexDirection: 'row',
+          columnGap: 2,
+          children: [
+            Box({ width: 18, flexShrink: 0, children: [Text({ color: C.dim, children: [w.date + ' · ' + w.source] })] }),
+            Box({ flexGrow: 1, flexShrink: 1, children: [body(w.text)] }),
+          ],
+        }))
+      }
+      return Box({ flexDirection: 'column', children })
+    }
+
+    // The map: one line of words that draws anywhere, then the picture.
+    // An Svg is drawn by the desktop and mobile apps, never by the terminal.
+    const map = () => {
+      if (!details.map) return null
+      const onward = (details.map_text || [])
+        .slice(1)
+        .filter((l) => l.startsWith('    ->'))
+        .map((l) => l.replace('    -> ', ''))
+      const children = [caption('Where you are on the map')]
+      if (onward.length > 0) children.push(body('Next: ' + onward.join('; ')))
+      children.push(Box({
+        borderStyle: 'round',
+        borderColor: C.rule,
+        backgroundColor: C.card,
+        padding: 1,
+        children: [Svg({ source: details.map, alt: 'The frames of the business and the moves between them', width: 720, height: 396 })],
+      }))
+      return Box({ flexDirection: 'column', children })
+    }
+
+    const detail = (layer) => Box({
       flexDirection: 'column',
+      marginLeft: 4,
       marginBottom: 1,
       children: [
-        Text({ children: [l.layer + ': ' + l.value] }),
-        part('Intention', l.intention ? [l.intention] : []),
-        part('Constraints', l.constraints),
-        part('Measures', l.measures),
-        part('Terms', l.terms),
-        part('Where the business is', l.note ? [l.note] : []),
+        layer.key === 'frame' ? map() : null,
+        why(layer),
+        section('Intention', [layer.intention]),
+        section('Constraints', layer.constraints),
+        section('Done when', layer.measures),
+        section('Terms', layer.terms),
       ].filter(Boolean),
     })
-    return Box({ flexDirection: 'column', children: [grey('State: ' + details.state), ...details.layers.map(layer)] })
+
+    const row = (layer, depth) => {
+      const key = layer.key
+      const isOpen = open[key] === true
+      const here = key === 'frame' && details.here
+      const cells = [
+        Button({
+          key: 'ih-' + key,
+          label: isOpen ? '⌄' : '›',
+          plain: true,
+          dimColor: true,
+          onPress: () => { open[key] = !open[key]; $.ui.invalidate('ui.render') },
+        }),
+        Text({ color: CHIP[key] || C.dim, children: ['■'] }),
+        Box({ width: 10, flexShrink: 0, children: [Text({ color: C.label, weight: 'medium', children: [layer.layer] })] }),
+        Box({ flexGrow: 1, flexShrink: 1, children: [Text({ color: C.ink, wrap: 'truncate', children: [layer.value] })] }),
+      ]
+      if (here) {
+        cells.push(Box({
+          flexShrink: 0,
+          backgroundColor: C.ink,
+          paddingX: 1,
+          children: [Text({ color: C.card, weight: 'semibold', children: ['YOU ARE HERE'] })],
+        }))
+      }
+      const children = [Box({ flexDirection: 'row', columnGap: 1, children: cells })]
+      if (isOpen) children.push(detail(layer))
+      return Box({ flexDirection: 'column', marginLeft: depth * 2, children })
+    }
+
+    return Box({
+      flexDirection: 'column',
+      backgroundColor: C.paper,
+      padding: 1,
+      children: [
+        caption('State: ' + details.state),
+        ...details.layers.map((layer, i) => row(layer, i)),
+      ],
+    })
   })
 }

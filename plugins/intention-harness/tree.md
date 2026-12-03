@@ -36,8 +36,9 @@ A self-serve software product business that produces earnings on its own, where 
 # pmf
 name: Product/Market Fit
 short: Product/Market Fit
+caption: Users pay, use and stay
 frame: yes
-next: mbf
+next: mbf (measures true)
 
 ## Definition
 A real group of users with a real problem, for whom the status quo solution is insufficient enough that they are motivated to switch, and a solution that they switch to willingly and that is paid for, by them or by a different party that pays because of them.
@@ -70,8 +71,9 @@ A real group of users with a real problem, for whom the status quo solution is i
 # mbf
 name: Market/Business Fit
 short: Market/Business Fit
+caption: Channels repeat and pay back
 frame: yes
-next: scale, leave, pmf
+next: scale (can grow), leave (cannot grow), pmf (go back)
 
 ## Definition
 A repeatable way to bring in users of the proven kind, who each bring in more money than they cost to get, in a flow that earns enough to be worth the owner's time.
@@ -102,8 +104,9 @@ A repeatable way to bring in users of the proven kind, who each bring in more mo
 # scale
 name: Automate and Scale
 short: Automate and Scale
+caption: Earnings at the target
 frame: yes
-next: leave, mbf
+next: leave (stop growing), mbf (go back)
 
 ## Definition
 The proven business earns at the earnings target, and the owner's regular work is down to maintenance only.
@@ -127,8 +130,9 @@ The proven business earns at the earnings target, and the owner's regular work i
 # leave
 name: Automate and Leave
 short: Automate and Leave
+caption: Same size, less work
 frame: yes
-next: scale, mbf
+next: scale (grow again), mbf (go back)
 
 ## Definition
 The proven business stays at its current size, and the owner's regular work is down to maintenance only.

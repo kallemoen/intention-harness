@@ -1,4 +1,4 @@
-# Intention Harness 1.1.2
+# Intention Harness 1.2.0
 
 A Claude Code plugin for solo builders who want their product to become a business, and who drift into comfortable work. It gives Claude a world view of the business in three layers, keeps that view true, and shows it to you in a pane over the chat box.
 
@@ -36,6 +36,7 @@ A project with notes from version 0.x is told so. Starting again keeps the old n
 - **The record** is in `.harness/logs`: one log for the aim, one for the frame, and one for each objective. Lines are only added.
 - **The state is never stored.** The program works it out by replaying the record. Claude gets the full world view at chat start and a short one on each prompt. The pane shows the same state.
 - **The guard** stops Claude from editing `.harness` directly.
+- **`/harness` opens the details,** one row per layer. A row opens to show why you are there, the intention, the constraints and what done looks like. The frame's row also draws the map of the frames, built from `tree.md`, with the one you are on marked.
 
 ## The files
 

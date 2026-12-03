@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Intention Harness 1.1.2: one state machine for a solo software business.
+"""Intention Harness 1.2.0: one state machine for a solo software business.
 
 Three layers: the aim (fixed shape, the owner sets its numbers), the frame (one
 of four stages) and the objective (written case by case). The record in
@@ -53,7 +53,8 @@ def parse_tree(path=TREE_FILE):
             line = raw.rstrip("\n")
             if line.startswith("# "):
                 ident = line[2:].strip()
-                cur = {"id": ident, "name": ident, "short": "", "frame": False, "next": [], "definition": "",
+                cur = {"id": ident, "name": ident, "short": "", "caption": "", "frame": False,
+                       "next": [], "moves": [], "definition": "",
                        "constraints": [], "measures": [], "terms": [], "owner_sets": [], "notes": []}
                 tree[ident] = cur
                 order.append(ident)
@@ -71,12 +72,13 @@ def parse_tree(path=TREE_FILE):
                 if ":" in text:
                     key, value = [p.strip() for p in text.split(":", 1)]
                     key = key.lower()
-                    if key in ("name", "short"):
+                    if key in ("name", "short", "caption"):
                         cur[key] = value
                     elif key == "frame":
                         cur["frame"] = value.lower() in ("yes", "true")
                     elif key == "next":
-                        cur["next"] = [v.strip() for v in value.split(",") if v.strip()]
+                        cur["moves"] = [parse_move(v) for v in value.split(",") if v.strip()]
+                        cur["next"] = [mv["to"] for mv in cur["moves"]]
                 continue
             if section == "definition":
                 cur["definition"] = (cur["definition"] + " " + text).strip()
@@ -89,6 +91,165 @@ def parse_tree(path=TREE_FILE):
 
 def frames(tree):
     return [k for k, v in tree.items() if v["frame"]]
+
+
+def parse_move(value):
+    """'mbf (measures true)' -> {"to": "mbf", "label": "measures true"}."""
+    text = value.strip()
+    label = ""
+    if text.endswith(")") and "(" in text:
+        text, _, rest = text.partition("(")
+        label = rest[:-1].strip()
+    return {"to": text.strip(), "label": label}
+
+
+# ---------- the map of the frames ----------
+
+NODE_W, NODE_H, X_GAP, Y_GAP = 260, 72, 180, 96
+MARGIN_L, MARGIN_R, MARGIN_T, MARGIN_B = 76, 76, 30, 30
+INK, INK_SOFT, INK_DIM = "#2e2e2c", "#4a4a47", "#6e6e6a"
+EDGE, RULE, CARD, PAPER = "#6e6e6a", "#8f8f89", "#fafaf7", "#ffffff"
+FONTS = "Hanken Grotesk, system-ui, -apple-system, Helvetica, Arial, sans-serif"
+
+
+def esc(text):
+    return (str(text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            .replace('"', "&quot;"))
+
+
+def map_layout(tree):
+    """Each frame gets a rank and a place. The ranks come from the moves themselves."""
+    ids = frames(tree)
+    if not ids:
+        return None
+    rank, queue = {ids[0]: 0}, [ids[0]]
+    while queue:
+        cur = queue.pop(0)
+        for mv in tree[cur]["moves"]:
+            to = mv["to"]
+            if to in tree and tree[to]["frame"] and to not in rank:
+                rank[to] = rank[cur] + 1
+                queue.append(to)
+    for i in ids:                      # a frame no move reaches sits on its own row
+        rank.setdefault(i, max(rank.values()) + 1 if rank else 0)
+    rows = {}
+    for i in ids:
+        rows.setdefault(rank[i], []).append(i)
+    widest = max(len(r) * NODE_W + (len(r) - 1) * X_GAP for r in rows.values())
+    width = MARGIN_L + widest + MARGIN_R
+    depth = max(rows)
+    height = MARGIN_T + (depth + 1) * NODE_H + depth * Y_GAP + MARGIN_B
+    place = {}
+    for r, row in rows.items():
+        row_w = len(row) * NODE_W + (len(row) - 1) * X_GAP
+        left = MARGIN_L + (widest - row_w) / 2.0
+        for i, ident in enumerate(row):
+            place[ident] = {"x": left + i * (NODE_W + X_GAP), "y": MARGIN_T + r * (NODE_H + Y_GAP)}
+    return {"ids": ids, "rank": rank, "place": place, "width": int(width), "height": int(height)}
+
+
+def map_svg(tree, here):
+    """The frames and their moves, drawn. Derived from the tree, so it stays true."""
+    lay = map_layout(tree)
+    if not lay:
+        return ""
+    place, rank, width, height = lay["place"], lay["rank"], lay["width"], lay["height"]
+    mid_x = width / 2.0
+    out = ['<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" font-family="%s">'
+           % (width, height, width, height, esc(FONTS)),
+           '<defs><marker id="ih-tip" orient="auto" markerWidth="5" markerHeight="5" refX="3.6" refY="2" '
+           'markerUnits="strokeWidth"><path d="M0 0 L4 2 L0 4 Z" fill="%s"/></marker></defs>' % EDGE,
+           '<rect width="%d" height="%d" fill="%s"/>' % (width, height, CARD)]
+
+    def line(d, dashed=False, tip=True):
+        out.append('<path d="%s" fill="none" stroke="%s" stroke-width="2" stroke-linecap="round" '
+                   'stroke-linejoin="round"%s%s/>'
+                   % (d, EDGE, ' stroke-dasharray="6 6"' if dashed else "",
+                      ' marker-end="url(#ih-tip)"' if tip else ""))
+
+    def label(text, x, y, anchor="middle"):
+        if text:
+            out.append('<text x="%.1f" y="%.1f" text-anchor="%s" font-size="13" fill="#5f5e5a">%s</text>'
+                       % (x, y, anchor, esc(text)))
+
+    back_left, back_right = 0, 0
+    for ident in lay["ids"]:
+        a = place[ident]
+        ax, ay = a["x"] + NODE_W / 2.0, a["y"]
+        for mv in tree[ident]["moves"]:
+            to = mv["to"]
+            if to not in place:
+                continue
+            b = place[to]
+            bx, by = b["x"] + NODE_W / 2.0, b["y"]
+            if rank[to] > rank[ident]:                      # onward: down the page
+                if abs(ax - bx) < 1:
+                    line("M %.1f %.1f L %.1f %.1f" % (ax, ay + NODE_H, bx, by - 4))
+                    label(mv["label"], ax + 10, (ay + NODE_H + by) / 2.0 + 4, "start")
+                else:
+                    turn = ay + NODE_H + Y_GAP / 2.0
+                    line("M %.1f %.1f L %.1f %.1f L %.1f %.1f L %.1f %.1f"
+                         % (ax, ay + NODE_H, ax, turn, bx, turn, bx, by - 4))
+                    label(mv["label"], (ax + bx) / 2.0, turn - 8)
+            elif rank[to] < rank[ident]:                    # back: around the side, dashed
+                if ax <= mid_x:
+                    back_left += 1
+                    lane = 28 + (back_left - 1) * 18
+                    line("M %.1f %.1f L %.1f %.1f L %.1f %.1f L %.1f %.1f"
+                         % (a["x"], ay + NODE_H / 2.0, lane, ay + NODE_H / 2.0,
+                            lane, by + NODE_H / 2.0, b["x"] - 4, by + NODE_H / 2.0), True)
+                else:
+                    back_right += 1
+                    lane = width - 28 - (back_right - 1) * 18
+                    line("M %.1f %.1f L %.1f %.1f L %.1f %.1f L %.1f %.1f"
+                         % (a["x"] + NODE_W, ay + NODE_H / 2.0, lane, ay + NODE_H / 2.0,
+                            lane, by + NODE_H / 2.0, b["x"] + NODE_W + 4, by + NODE_H / 2.0), True)
+            else:                                           # side by side
+                high = ax < bx
+                y = ay + NODE_H / 2.0 + (-12 if high else 12)
+                x1 = (a["x"] + NODE_W + 2) if high else (a["x"] - 2)
+                x2 = (b["x"] - 4) if high else (b["x"] + NODE_W + 4)
+                line("M %.1f %.1f L %.1f %.1f" % (x1, y, x2, y))
+                if high:
+                    label(mv["label"], (x1 + x2) / 2.0, y - 8)
+
+    for ident in lay["ids"]:
+        node, is_here = tree[ident], (ident == here)
+        a = place[ident]
+        out.append('<rect x="%.1f" y="%.1f" width="%d" height="%d" fill="%s" stroke="%s" stroke-width="%d"/>'
+                   % (a["x"], a["y"], NODE_W, NODE_H, PAPER if is_here else CARD,
+                      INK if is_here else RULE, 2 if is_here else 1))
+        cx = a["x"] + NODE_W / 2.0
+        out.append('<text x="%.1f" y="%.1f" text-anchor="middle" font-size="16" font-weight="%d" fill="%s">%s</text>'
+                   % (cx, a["y"] + 31, 600 if is_here else 500, INK if is_here else INK_SOFT,
+                      esc(node["short"] or node["name"])))
+        if node["caption"]:
+            out.append('<text x="%.1f" y="%.1f" text-anchor="middle" font-size="13" fill="%s">%s</text>'
+                       % (cx, a["y"] + 51, "#5f5e5a" if is_here else INK_DIM, esc(node["caption"])))
+        if is_here:
+            bw = 120
+            out.append('<rect x="%.1f" y="%.1f" width="%d" height="26" fill="%s"/>'
+                       % (a["x"] + NODE_W - bw / 2.0, a["y"] - 13, bw, INK))
+            out.append('<text x="%.1f" y="%.1f" text-anchor="middle" font-size="12" font-weight="600" '
+                       'letter-spacing="1.2" fill="%s">YOU ARE HERE</text>'
+                       % (a["x"] + NODE_W, a["y"] + 4.5, CARD))
+    out.append("</svg>")
+    return "".join(out)
+
+
+def map_text(tree, here):
+    """The same map in words, for a place that draws no picture."""
+    out = []
+    for ident in frames(tree):
+        node = tree[ident]
+        name = node["short"] or node["name"]
+        out.append("%s%s" % (name, "  <- you are here" if ident == here else ""))
+        for mv in node["moves"]:
+            to = tree.get(mv["to"])
+            if to:
+                out.append("    -> %s%s" % (to["short"] or to["name"],
+                                            " (%s)" % mv["label"] if mv["label"] else ""))
+    return out
 
 
 # ---------- the record ----------
@@ -305,13 +466,43 @@ def derive_pane():
                                       "tone": "error"}, "error": str(exc)}
 
 
+MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+
+def nice_date(iso):
+    try:
+        y, mo, da = [int(x) for x in iso.split("-")]
+        return "%d %s" % (da, MONTHS[mo - 1])
+    except (ValueError, IndexError):
+        return iso
+
+
+def why_here(lines, layer, limit=6):
+    """What was written down about a layer: the newest first, events left out."""
+    out = []
+    for ln in lines:
+        if ln["kind"] not in KINDS or ln["log"].split("-")[0] != layer:
+            continue
+        out.append({"date": nice_date(ln["date"]), "source": ln["source"].replace("-", " "),
+                    "kind": ln["kind"], "text": ln["text"]})
+    return out[-limit:]
+
+
 def derive_details():
     rec = find_record()
     if not rec or is_old(rec):
         return {"show": False}
     try:
         tree, m, lines, st, d = current(rec)
-        return {"show": True, "state": STATE_NAMES[st], "layers": layer_details(tree, st, d)}
+        here = d["frame"] or ""
+        layers = layer_details(tree, st, d)
+        keys = ["aim", "frame", "objective"]
+        for i, layer in enumerate(layers):
+            layer["key"] = keys[i] if i < len(keys) else "layer%d" % i
+            layer["why"] = why_here(lines, layer["key"])
+        return {"show": True, "state": STATE_NAMES[st], "state_id": st, "here": here,
+                "layers": layers, "map": map_svg(tree, here) if here else "",
+                "map_text": map_text(tree, here) if here else []}
     except Exception as exc:  # noqa: BLE001
         return {"show": True, "error": str(exc), "layers": []}
 

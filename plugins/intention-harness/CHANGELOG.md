@@ -1,5 +1,18 @@
 # Release notes
 
+## 1.2.0 (3 December 2026)
+
+- **The details pane is redrawn.** `/harness` now shows one row per layer, with a colour for each, the value on the row, and `You are here` on the layer the owner is on. A row opens and closes when its control is pressed; the frame opens first.
+- **An open row shows why you are there:** the line agreed with the owner, then each fact, belief and choice written down for that layer, with its date and who said it. Then the intention, the constraints, what done looks like, and the terms.
+- **A map of the frames.** The frame's row draws the four frames and every move between them, with the one the owner is on marked. The program builds the drawing from `tree.md`, so the map cannot drift from the model.
+- **`tree.md` carries the map.** Each frame has a `caption:`, and each entry in `next:` can carry a label in brackets, for example `next: scale (can grow), leave (cannot grow)`. The labels are the words on the arrows.
+- **The map is written out as well as drawn.** The pane says the next move in words above the picture, because a drawing is shown by the desktop and mobile apps and never by the terminal.
+- The pane over the chat box is unchanged.
+
+### Note on the look
+
+The details pane uses the design's own palette and does not follow the app's light and dark theme. In dark mode it is a light panel.
+
 ## 1.1.2 (2 December 2026)
 
 - **The 500,000 USD revenue limit is now in today's money.** It was anchored to 2019, which made the real limit about 620,000 USD today. The clause now reads `500,000 USD (2026)`. The inflation adjustment still applies, from this year on.
